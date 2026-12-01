@@ -1,5 +1,9 @@
 [
  {
+   "repository": "android_kernel_nvidia_display",
+   "target_path": "vendor/nvidia/display",
+ },
+ {
    "repository": "android_kernel_nvidia_kernel",
    "target_path": "kernel/platform/kernel-6.18/vendor/nvidia/kernel",
    "branch": "lineage-24.0_6.18"
@@ -7,6 +11,14 @@
  {
    "repository": "android_kernel_nvidia_lineage-oot",
    "target_path": "kernel/platform/kernel-6.18/vendor/nvidia/lineage-oot"
+ },
+ {
+   "repository": "android_kernel_nvidia_nvidia-oot",
+   "target_path": "vendor/nvidia/nvidia-oot",
+ },
+ {
+   "repository": "android_kernel_nvidia_nvgpu",
+   "target_path": "vendor/nvidia/nvgpu",
  },
  {
    "repository": "android_hardware_nvidia_t18x_lineage",
@@ -23,5 +35,13 @@
  {
    "repository": "android_hardware_nvidia_t21x_nx",
    "target_path": "kernel/platform/kernel-6.18/vendor/nvidia/nx-devicetrees"
+ },
+ {
+   "repository": "android_hardware_nvidia_t23x_lineage",
+   "target_path": "vendor/nvidia/t23x-devicetrees"
+ },
+ {
+   "repository": "android_hardware_nvidia_t23x_nv-tegra",
+   "target_path": "vendor/nvidia/t23x-downstream"
  }
 ]

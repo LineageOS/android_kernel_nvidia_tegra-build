@@ -2,8 +2,10 @@
 
 load("@rules_pkg//pkg:install.bzl", "pkg_install")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
+load("//build/kernel/kleaf:hermetic_tools.bzl", "hermetic_genrule")
 load(
     "//build/kernel/kleaf:kernel.bzl",
+    "ddk_uapi_headers",
     "kernel_abi",
     "kernel_build",
     "kernel_module_group",
@@ -186,6 +188,7 @@ kernel_build(
     arch = "arm64",
 
     # Enable mixed build.
+    additional_kmi_symbol_lists = ["//vendor/nvidia/kernel:gki/aarch64/symbols/tegra_oot"],
     base_kernel = "//vendor/nvidia/kernel:kernel_aarch64",
     collect_unstripped_modules = True,
     defconfig = "//vendor/nvidia/kernel:arch/arm64/configs/gki_defconfig",
@@ -207,6 +210,7 @@ kernel_build(
     arch = "arm64",
 
     # Enable mixed build.
+    additional_kmi_symbol_lists = ["//vendor/nvidia/kernel:gki/aarch64/symbols/tegra_oot"],
     base_kernel = "//vendor/nvidia/kernel:kernel_aarch64",
     collect_unstripped_modules = True,
     defconfig = "//vendor/nvidia/kernel:arch/arm64/configs/gki_defconfig",
@@ -310,4 +314,136 @@ kernel_abi(
     name = "tegra_abi",
     kernel_build = ":kernel_tegra",
     kernel_modules = [":tegra_external_modules"],
+)
+
+# These only exist for tegra_oot abi generation
+kernel_build(
+    name = "kernel_tegra_oot",
+    srcs = ["//vendor/nvidia/kernel:kernel_aarch64_sources",],
+    outs = [],
+    arch = "arm64",
+
+    # Enable mixed build.
+    base_kernel = "//vendor/nvidia/kernel:kernel_aarch64",
+    collect_unstripped_modules = True,
+    defconfig = "//vendor/nvidia/kernel:arch/arm64/configs/gki_defconfig",
+    keep_module_symvers = True,
+    kmi_symbol_list = "//vendor/nvidia/kernel:gki/aarch64/symbols/tegra_oot",
+    make_goals = [
+        "modules",
+    ],
+    makefile = "//vendor/nvidia/kernel:Makefile",
+    module_outs = [],
+    strip_modules = True,
+)
+
+kernel_module_group(
+    name = "tegra_oot_external_modules",
+    srcs = [
+        "//vendor/nvidia/nvidia-oot:host1x-fence",
+        "//vendor/nvidia/nvidia-oot:host1x-nvhost",
+        "//vendor/nvidia/nvidia-oot:snd-soc-tegra-utils",
+        "//vendor/nvidia/nvidia-oot:snd-soc-tegra210-afc",
+        "//vendor/nvidia/nvidia-oot:snd-soc-tegra210-iqc",
+        "//vendor/nvidia/nvidia-oot:snd-soc-tegra186-arad",
+        "//vendor/nvidia/nvidia-oot:governor_pod_scaling",
+        "//vendor/nvidia/nvidia-oot:pwm-tegra-tachometer",
+        "//vendor/nvidia/nvidia-oot:nvpmodel-clk-cap",
+        "//vendor/nvidia/nvidia-oot:nvidia-vrs-pseq",
+        "//vendor/nvidia/nvidia-oot:nvvrs-pseq-rtc",
+        "//vendor/nvidia/nvidia-oot:tegra-bpmp-bwmgr",
+        "//vendor/nvidia/nvidia-oot:mc-utils",
+        "//vendor/nvidia/nvidia-oot:tegra-cactmon-mc-all",
+        "//vendor/nvidia/nvidia-oot:tegra-dce",
+        "//vendor/nvidia/nvidia-oot:tegra-se",
+        "//vendor/nvidia/nvidia-oot:tegra-se-kds",
+        "//vendor/nvidia/nvidia-oot:tegra-se-nvrng",
+        "//vendor/nvidia/nvidia-oot:tsecriscv",
+        "//vendor/nvidia/nvidia-oot:fusb301",
+        "//vendor/nvidia/nvidia-oot:nvmap",
+        "//vendor/nvidia/nvidia-oot:tegra_cec-oot",
+        "//vendor/nvidia/display:openrm",
+        "//vendor/nvidia/nvgpu:nvgpu",
+    ],
+)
+
+kernel_modules_install(
+    name = "tegra_oot_modules_install",
+    kernel_build = ":kernel_tegra",
+    outs = [],
+    kernel_modules = [
+        ":tegra_oot_external_modules",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+ddk_uapi_headers(
+    name = "tegra_oot_ddk_uapi_headers",
+    srcs = [
+	    "//vendor/nvidia/display:uapi_headers",
+	    "//vendor/nvidia/nvgpu:uapi_headers",
+	    "//vendor/nvidia/nvidia-oot:uapi_headers",
+    ],
+    out = "ddk-uapi-headers.tar.gz",
+    kernel_build = ":kernel_tegra",
+)
+
+hermetic_genrule(
+    name = "tegra_oot_merged_kernel_uapi_headers",
+    srcs = [
+        ":kernel_tegra_uapi_headers",
+	":tegra_oot_ddk_uapi_headers",
+    ],
+    outs = [
+        "kernel-uapi-headers.tar.gz",
+    ],
+    cmd = """
+        mkdir -p out
+        mkdir -p vendor/nvidia/tegra
+        tar -xzf $$(find bazel-out/ -name kernel-uapi-headers.tar.gz -print -quit) -C out
+        tar -xzf $$(find bazel-out/ -name ddk-uapi-headers.tar.gz -print -quit) -C out
+        tar -czf $(@D)/kernel-uapi-headers.tar.gz . -C out
+    """,
+)
+pkg_files(
+    name = "tegra_oot_uapi_headers_dist_files",
+    srcs = [
+        ":tegra_oot_merged_kernel_uapi_headers",
+    ],
+    strip_prefix = strip_prefix.files_only(),
+)
+pkg_install(
+    name = "tegra_oot_uapi_headers_dist",
+    srcs = [":tegra_oot_uapi_headers_dist_files"],
+    destdir = "out/tegra_oot/dist",
+)
+
+pkg_files(
+    name = "tegra_oot_dist_files",
+    srcs = [
+        ":kernel_tegra",
+        ":tegra_modules_install",
+        ":tegra_oot_modules_install",
+        ":uapi_headers_dist_files",
+        "//vendor/nvidia/t23x-devicetrees:dtbs",
+        "//vendor/nvidia/t23x-devicetrees:dtbos",
+        "//vendor/nvidia/t23x-devicetrees:dtbo_image",
+        "//vendor/nvidia/t23x-devicetrees:dtbo_verifications",
+        # Mixed build: Additional GKI artifacts.
+        "//vendor/nvidia/kernel:kernel_aarch64",
+        "//vendor/nvidia/kernel:kernel_aarch64_modules",
+        "//vendor/nvidia/kernel:kernel_aarch64_system_dlkm_image",
+    ],
+    strip_prefix = strip_prefix.files_only(),
+)
+pkg_install(
+    name = "tegra_oot_dist",
+    srcs = [":tegra_oot_dist_files"],
+    destdir = "out/tegra_oot/dist",
+)
+
+kernel_abi(
+    name = "tegra_oot_abi",
+    kernel_build = ":kernel_tegra_oot",
+    kernel_modules = [":tegra_oot_external_modules"],
 )
